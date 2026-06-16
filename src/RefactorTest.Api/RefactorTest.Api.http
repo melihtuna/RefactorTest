@@ -1,0 +1,6 @@
+@RefactorTest.Api_HostAddress = http://localhost:5012
+
+GET {{RefactorTest.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

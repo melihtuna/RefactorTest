@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RefactorTest.Api/RefactorTest.Api.csproj" />
+    <Project Path="src/RefactorTest.Core/RefactorTest.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RefactorTest.Tests/RefactorTest.Tests.csproj" />
+  </Folder>
+</Solution>
