@@ -1,3 +1,4 @@
+using RefactorTest.Core.Exporters;
 using RefactorTest.Core.Models;
 using RefactorTest.Core.Services;
 
@@ -5,98 +6,63 @@ namespace RefactorTest.Tests;
 
 public class ReportServiceTests
 {
-    private readonly TestServiceProvider _fixture = new();
+    private readonly TestFixture _fixture = new();
 
     [Fact]
-    public async Task GenerateDailySalesReport_CreatesReport()
+    public async Task Generate_DailyTotalReport_SumsCompletedOrders()
     {
-        var service = _fixture.GetService<IReportService>();
-        var date = DateTime.UtcNow.AddDays(-29).Date;
-        var report = await service.GenerateDailySalesReportAsync(date);
-        Assert.Equal(ReportType.DailySales, report.Type);
-        Assert.True(report.RecordCount >= 0);
+        var service = _fixture.Get<IReportService>();
+        var today = DateTime.UtcNow.Date;
+        var report = await service.GenerateAsync(ReportType.DailyTotal, today);
+        Assert.Equal(ReportType.DailyTotal, report.Type);
+        Assert.Equal(400m, report.TotalAmount);
+        Assert.Equal(1, report.OrderCount);
     }
 
     [Fact]
-    public async Task GenerateMerchantSummaryReport_IncludesCommission()
+    public async Task Generate_OrderSummaryReport_ReturnsSingleOrder()
     {
-        var service = _fixture.GetService<IReportService>();
-        var start = DateTime.UtcNow.AddDays(-60);
-        var end = DateTime.UtcNow;
-        var report = await service.GenerateMerchantSummaryReportAsync(1, start, end);
-        Assert.Equal(ReportType.MerchantSummary, report.Type);
-        Assert.Contains(report.LineItems, i => i.Label == "Total Commission");
+        var service = _fixture.Get<IReportService>();
+        var report = await service.GenerateAsync(ReportType.OrderSummary, orderId: 1);
+        Assert.Equal(ReportType.OrderSummary, report.Type);
+        Assert.Equal(100m, report.TotalAmount);
+        Assert.Single(report.Lines);
     }
 
     [Fact]
-    public async Task GenerateCustomerActivityReport_ListsOrders()
+    public async Task GetDailyTotal_MatchesCompletedOrdersForDate()
     {
-        var service = _fixture.GetService<IReportService>();
-        var start = DateTime.UtcNow.AddDays(-60);
-        var end = DateTime.UtcNow;
-        var report = await service.GenerateCustomerActivityReportAsync(1, start, end);
-        Assert.Equal(ReportType.CustomerActivity, report.Type);
-        Assert.True(report.RecordCount >= 1);
+        var service = _fixture.Get<IReportService>();
+        var today = DateTime.UtcNow.Date;
+        var total = await service.GetDailyTotalAsync(today);
+        Assert.Equal(400m, total);
     }
 
     [Fact]
-    public async Task GeneratePaymentReconciliationReport_GroupsByStatus()
+    public void Export_CsvSummary_IncludesTitle()
     {
-        var service = _fixture.GetService<IReportService>();
-        var start = DateTime.UtcNow.AddDays(-60);
-        var end = DateTime.UtcNow;
-        var report = await service.GeneratePaymentReconciliationReportAsync(start, end);
-        Assert.Equal(ReportType.PaymentReconciliation, report.Type);
-        Assert.NotEmpty(report.LineItems);
+        var service = _fixture.Get<IReportService>();
+        var report = new SalesReport { Title = "Test", TotalAmount = 10m, OrderCount = 1 };
+        var csv = service.Export(report, "csv");
+        Assert.Contains("Test", csv);
+        Assert.Contains("10", csv);
     }
 
     [Fact]
-    public async Task GenerateReport_RoutesByType()
+    public void Export_JsonDetailed_ThrowsForJsonExporter()
     {
-        var service = _fixture.GetService<IReportService>();
-        var start = DateTime.UtcNow.AddDays(-60);
-        var end = DateTime.UtcNow;
-        var report = await service.GenerateReportAsync(ReportType.MerchantSummary, start, end, 1);
-        Assert.Equal(ReportType.MerchantSummary, report.Type);
+        var service = _fixture.Get<IReportService>();
+        var report = new SalesReport { Title = "Test", Lines = new List<string> { "line1" } };
+        Assert.Throws<NotSupportedException>(() => service.Export(report, "json", detailed: true));
     }
 
     [Fact]
-    public void ExportReport_CsvFormat()
+    public void CsvExporter_SupportsDetailedExport()
     {
-        var service = _fixture.GetService<IReportService>();
-        var report = new Report
-        {
-            Id = 99,
-            Type = ReportType.DailySales,
-            Title = "Test",
-            TotalAmount = 100m,
-            RecordCount = 1,
-            LineItems = new List<ReportLineItem>
-            {
-                new() { Label = "Item1", Amount = 100m, Count = 1 }
-            }
-        };
-        var content = service.ExportReport(report, "csv");
-        Assert.Contains("Test", content);
-        Assert.Contains("Item1", content);
-    }
-
-    [Fact]
-    public async Task GetRevenueByCategory_GroupsCorrectly()
-    {
-        var service = _fixture.GetService<IReportService>();
-        var start = DateTime.UtcNow.AddDays(-60);
-        var end = DateTime.UtcNow;
-        var revenue = await service.GetRevenueByCategoryAsync(start, end);
-        Assert.NotEmpty(revenue);
-        Assert.True(revenue.Values.Sum() > 0);
-    }
-
-    [Fact]
-    public async Task GetActiveCustomerCount_ReturnsCount()
-    {
-        var service = _fixture.GetService<IReportService>();
-        var count = await service.GetActiveCustomerCountAsync();
-        Assert.Equal(4, count);
+        var exporter = new CsvReportExporter();
+        var report = new SalesReport { Title = "R", TotalAmount = 5m, OrderCount = 1, Lines = new List<string> { "a" } };
+        var result = exporter.ExportDetailed(report);
+        Assert.Contains("Lines", result);
+        Assert.Contains("a", result);
     }
 }

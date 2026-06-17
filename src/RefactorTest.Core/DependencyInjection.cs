@@ -9,24 +9,11 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddRefactorTestCore(this IServiceCollection services)
     {
-        var store = InMemoryDataStore.CreateWithSeedData();
-        services.AddSingleton(store);
-
-        services.AddSingleton<ICustomerRepository, CustomerRepository>();
-        services.AddSingleton<IMerchantRepository, MerchantRepository>();
+        services.AddSingleton(InMemoryStore.CreateWithSeedData());
         services.AddSingleton<IOrderRepository, OrderRepository>();
         services.AddSingleton<IPaymentRepository, PaymentRepository>();
-
-        services.AddScoped<PaymentProcessor>();
-        services.AddScoped<ReportGenerator>();
-        services.AddScoped<FeeCalculator>();
-
-        services.AddScoped<ICustomerService, CustomerService>();
-        services.AddScoped<IMerchantService, MerchantService>();
-        services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IReportService, ReportService>();
-
         return services;
     }
 }
